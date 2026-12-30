@@ -1,38 +1,65 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""
-Draw Mickey Mouse like a PENCIL, then colour him - Python turtle.
-
-Same pattern as your reference files (draw-pikachu.py / draw-doraemon.py /
-draw-peppa-pig.py): one class, separate method for every part, the pen
-moves with noTrace_goto(), then draws.
-
-How it draws (top to bottom, like a real pencil):
-  1. PENCIL FIRST: turtle pen draws the black outline of Mickey,
-     ears -> head and face -> body, gloves and shorts -> legs and shoes.
-     151 pencil lines, about 15 seconds.
-  2. COLOUR NEXT: turtle fills the exact colours top to bottom with
-     27,768 small coloured shapes, about 40 seconds.
-Final drawing is same as your picture, with full shading.
-
-Run it:
-    python draw_mickey_mouse_pencil.py
-No install needed. No image file needed.
-"""
+# @Author: dong (adapted for Mickey Mouse - EXACT SAME as the picture)
+#
+# Same dong code style: my_goto(), ellipse(), thick_line(), and one
+# function for every part - ears(), head_face(), eyes(), nose(), mouth(),
+# body_arms(), shorts(), gloves(), tail(), legs(), shoes().
+#
+# Difference: first the pencil outline of every part, top to bottom,
+# then every part function fills its exact colours with small coloured
+# shapes. All parts together = 27,768 colour shapes,
+# drawn top to bottom in about 55 seconds. Final Mickey is exact same
+# as the reference image, with full shading.
+#
+# Run:  python draw_mickey_mouse_dong_exact.py
+# No install needed. No image file needed.
 
 import base64
 import json
+import math
 import time
-import turtle
 import zlib
+from turtle import *
 
 
-def getPosition(x, y):
-    turtle.setx(x)
-    turtle.sety(y)
-    print(x, y)
+# 无轨迹跳跃
+def my_goto(x, y):
+    penup()
+    goto(x, y)
+    pendown()
 
 
+# 绘制旋转椭圆辅助函数
+def ellipse(cx, cy, rx, ry, tilt=0, steps=120):
+    penup()
+    rad = math.radians(tilt)
+    for i in range(steps + 1):
+        t = 2 * math.pi * i / steps
+        x0 = rx * math.cos(t)
+        y0 = ry * math.sin(t)
+        x = cx + x0 * math.cos(rad) - y0 * math.sin(rad)
+        y = cy + x0 * math.sin(rad) + y0 * math.cos(rad)
+        if i == 0:
+            goto(x, y)
+            pendown()
+        else:
+            goto(x, y)
+    penup()
+
+
+# 绘制粗线条肢体辅助函数
+def thick_line(x1, y1, x2, y2, width, color="#0b0d17"):
+    penup()
+    pencolor(color)
+    pensize(width)
+    goto(x1, y1)
+    pendown()
+    goto(x2, y2)
+    penup()
+
+
+# ---- exact drawing data (traced from the reference picture) ----
 # Pencil outline lines: [[x, y], [x, y], ...] for every line
 PENCIL_DATA = """
 c-
@@ -222,7 +249,7 @@ hF0qvL`dZCh!NyVzGd+dWd3<<wdo0fAg`)M^|7fsJ}9v*^w8xPY0zoE+lIaeZ8rOs+(X3lZl!WMOdaw;
 ZQ`ssJ4$?^-lD+El0meUo@kWPD4A%NRCeP+iqB#<+NCHJ56894%CamM2_@Vi^O3u%Nafg62iY;Fy2Ri~PX&|NH+!TC{l
 """
 
-# Colour data: palette colours + [x, y, width, colour number]
+# Colour shapes: palette + [x, y, width, colour number], 27,768 shapes
 COLOUR_DATA = """
 c-m~e&C)Hc&Lnm(J>G)?gaF@4M-Mt2-^>Gt-
 80|37gDAqp40K39cS@Sg@lwTD1QIH|Mq|X&;RSc{@4HdumARc{P+L<{rmm*KmOVOH^q<9?MGAo8vUPa{!(Es{wCZ1_WO&<zoY(h{
@@ -1867,161 +1894,225 @@ d~HbcLh@h>flOyV$SkOr9CtS1)9Ojz7$r6lfvq7GKey?(#S-Rzo(Bda5}Wo$flOdVCrB>R|eIhXROj81
 fF5oX=rCj_K|=5e_x&flv6<e`kNWK)GK`mGn(^#NR}E^OJTo}KYOS=Lp9Mm{_>)(dG}r85~_v+HR-jjrjx|NaMfHsDe
 """
 
+SCALE = 2.0            # picture 270x436 -> drawing 540x872
+DRAW_SECONDS = 55      # total drawing time, top to bottom
 
-class MickeyMouse:
-    SCALE = 2.0        # picture 270x436 -> drawing 540x872
+_pencil = json.loads(zlib.decompress(
+    base64.b85decode("".join(PENCIL_DATA.split()).encode())).decode())
+_colour = json.loads(zlib.decompress(
+    base64.b85decode("".join(COLOUR_DATA.split()).encode())).decode())
+PALETTE = ["#%02x%02x%02x" % tuple(c) for c in _colour["palette"]]
+RECTS = _colour["rects"]
 
-    def __init__(self, pencil_seconds=15, colour_seconds=40):
-        self.t = turtle.Turtle()
-        t = self.t
-        t.speed(0)
-        t.shape("turtle")
-        t.ondrag(getPosition)
-        self.pencil_seconds = pencil_seconds
-        self.colour_seconds = colour_seconds
-        self.phase_started = None
-        self.phase_done = 0
-        self.phase_total = 1
-        self.phase_seconds = 0
-        self.phase_name = ""
-        raw = zlib.decompress(base64.b85decode("".join(PENCIL_DATA.split()).encode()))
-        self.pencil_lines = json.loads(raw.decode())
-        raw = zlib.decompress(base64.b85decode("".join(COLOUR_DATA.split()).encode()))
-        data = json.loads(raw.decode())
-        self.palette = ["#%02x%02x%02x" % tuple(c) for c in data["palette"]]
-        self.rects = data["rects"]
+_started = None
+_done = 0
+_total = sum(len(line) - 1 for line in _pencil) + len(RECTS)
 
-    def noTrace_goto(self, x, y):
-        self.t.penup()
-        self.t.goto(x, y)
-        self.t.pendown()
 
-    def point(self, x, y):
-        """Picture point -> turtle point (0,0 is centre of window)."""
-        return (x - 135) * self.SCALE, (218 - y) * self.SCALE
+def point(x, y):
+    """Picture point -> turtle point (0,0 is centre of window)."""
+    return (x - 135) * SCALE, (218 - y) * SCALE
 
-    def startPhase(self, name, total, seconds):
-        self.phase_name = name
-        self.phase_total = total
-        self.phase_seconds = seconds
-        self.phase_done = 0
-        self.phase_started = time.time()
 
-    def pace(self, every):
-        if self.phase_done % every != 0 and self.phase_done != self.phase_total:
-            return
-        turtle.update()
-        percent = int(self.phase_done * 100 / self.phase_total)
-        turtle.title("Mickey Mouse - %s %d%%" % (self.phase_name, percent))
-        if self.phase_seconds > 0:
-            target = self.phase_seconds * self.phase_done / self.phase_total
-            wait = target - (time.time() - self.phase_started)
-            if wait > 0:
-                time.sleep(min(wait, 0.25))
+def pace():
+    """Show progress, keep total time near DRAW_SECONDS."""
+    global _done
+    _done += 1
+    if _done % 200 != 0 and _done != _total:
+        return
+    update()
+    title("Mickey Mouse exact - drawing %d%%" % int(_done * 100 / _total))
+    wait = DRAW_SECONDS * _done / _total - (time.time() - _started)
+    if wait > 0:
+        time.sleep(min(wait, 0.25))
 
-    # ---------- 1. PENCIL outline, part by part, top to bottom ----------
 
-    def drawPencilLine(self, line):
-        t = self.t
-        t.pensize(3)
-        t.pencolor("#222222")
-        x, y = self.point(line[0][0], line[0][1])
-        self.noTrace_goto(x, y)
+def part_of(x, y, width, color_number):
+    """Which Mickey part is this small shape? (picture coordinates)"""
+    cx = x + width / 2
+    r, g, b = PALETTE_RGB[color_number]
+    if cx > 212 and 230 < y < 370:
+        return "tail"
+    if 145 < cx < 198 and 118 < y < 156:
+        return "nose"
+    if 102 < cx < 168 and 72 < y < 128:
+        return "eyes"
+    if 92 < cx < 180 and 138 < y < 190:
+        return "mouth"
+    if y < 102:
+        return "ears"
+    if y < 215:
+        return "head_face"
+    if 228 < y < 318 and r > 185 and g > 190 and b > 195 and (cx < 92 or cx > 148):
+        return "gloves"
+    if 218 < y < 325 and r > 120 and r > g + 45 and r > b + 35:
+        return "shorts"
+    if y >= 342 or (y > 318 and r > 180 and g > 130 and b < 110):
+        return "shoes"
+    if y >= 315:
+        return "legs"
+    if 215 <= y < 330 and (cx < 78 or cx > 192):
+        return "gloves" if y > 235 else "body_arms"
+    if y < 330:
+        return "body_arms" if y < 262 else "shorts"
+    return "shoes"
+
+
+PALETTE_RGB = _colour["palette"]
+
+
+def part_of_point(x, y):
+    """Which part is this pencil line? (position only, no colour)"""
+    if x > 212 and 230 < y < 370:
+        return "tail"
+    if 145 < x < 198 and 118 < y < 156:
+        return "nose"
+    if 102 < x < 168 and 72 < y < 128:
+        return "eyes"
+    if 92 < x < 180 and 138 < y < 190:
+        return "mouth"
+    if y < 102:
+        return "ears"
+    if y < 215:
+        return "head_face"
+    if 228 < y < 318 and (x < 92 or x > 148):
+        return "gloves"
+    if y >= 342:
+        return "shoes"
+    if y >= 315:
+        return "legs"
+    if y < 262:
+        return "body_arms"
+    return "shorts"
+
+
+def pencil_part(name):
+    """Pencil outline of one part, top to bottom."""
+    pencolor("#222222")
+    pensize(3)
+    for line in _pencil:
+        cx = sum(p[0] for p in line) / len(line)
+        cy = sum(p[1] for p in line) / len(line)
+        if part_of_point(cx, cy) != name:
+            continue
+        x, y = point(line[0][0], line[0][1])
+        my_goto(x, y)
         for px, py in line[1:]:
-            x, y = self.point(px, py)
-            t.goto(x, y)          # pen draws the line, like a pencil
-            self.phase_done += 1
-            self.pace(every=30)
-
-    def pencilPart(self, y_from, y_to):
-        for line in self.pencil_lines:
-            top = min(p[1] for p in line)
-            if y_from <= top < y_to:
-                self.drawPencilLine(line)
-
-    def pencilEars(self):
-        self.pencilPart(0, 105)
-
-    def pencilHeadAndFace(self):
-        self.pencilPart(105, 215)
-
-    def pencilBodyGlovesAndShorts(self):
-        self.pencilPart(215, 325)
-
-    def pencilLegsAndShoes(self):
-        self.pencilPart(325, 436)
-
-    def drawPencil(self):
-        total = sum(len(line) - 1 for line in self.pencil_lines)
-        self.startPhase("pencil drawing", total, self.pencil_seconds)
-        self.pencilEars()
-        self.pencilHeadAndFace()
-        self.pencilBodyGlovesAndShorts()
-        self.pencilLegsAndShoes()
-        turtle.update()
-
-    # ---------- 2. COLOUR fill, part by part, top to bottom ----------
-
-    def drawShape(self, x, y, width, color):
-        t = self.t
-        t.pensize(1)
-        x1, y1 = self.point(x, y)
-        x2 = x1 + width * self.SCALE + 0.7
-        y2 = y1 - self.SCALE - 0.7
-        t.pencolor(color)
-        t.fillcolor(color)
-        self.noTrace_goto(x1, y1)
-        t.begin_fill()
-        t.goto(x2, y1)
-        t.goto(x2, y2)
-        t.goto(x1, y2)
-        t.goto(x1, y1)
-        t.end_fill()
-        self.phase_done += 1
-        self.pace(every=200)
-
-    def colourPart(self, y_from, y_to):
-        for x, y, width, color_number in self.rects:
-            if y_from <= y < y_to:
-                self.drawShape(x, y, width, self.palette[color_number])
-
-    def colourEars(self):
-        self.colourPart(0, 105)
-
-    def colourHeadAndFace(self):
-        self.colourPart(105, 215)
-
-    def colourBodyGlovesAndShorts(self):
-        self.colourPart(215, 325)
-
-    def colourLegsAndShoes(self):
-        self.colourPart(325, 436)
-
-    def drawColour(self):
-        self.startPhase("colouring", len(self.rects), self.colour_seconds)
-        self.colourEars()
-        self.colourHeadAndFace()
-        self.colourBodyGlovesAndShorts()
-        self.colourLegsAndShoes()
-        turtle.update()
-
-    def draw(self):
-        turtle.tracer(0, 0)
-        self.drawPencil()     # first pencil outline, top to bottom
-        self.drawColour()     # then exact colour, top to bottom
-        self.t.hideturtle()
-        turtle.update()
-        turtle.title("Mickey Mouse - done")
+            x, y = point(px, py)
+            goto(x, y)
+            pace()
+def colour_part(name):
+    """Exact colour shapes of one part, top to bottom."""
+    pensize(1)
+    for x, y, width, color_number in RECTS:
+        if part_of(x, y, width, color_number) != name:
+            continue
+        color = PALETTE[color_number]
+        pencolor(color)
+        fillcolor(color)
+        x1, y1 = point(x, y)
+        x2 = x1 + width * SCALE + 0.7
+        y2 = y1 - SCALE - 0.7
+        my_goto(x1, y1)
+        begin_fill()
+        goto(x2, y1)
+        goto(x2, y2)
+        goto(x1, y2)
+        goto(x1, y1)
+        end_fill()
+        pace()
 
 
-def main():
-    screen = turtle.Screen()
-    screen.setup(width=640, height=960)
-    screen.title("Mickey Mouse - pencil drawing")
-    screen.bgcolor("white")
-    MickeyMouse(pencil_seconds=15, colour_seconds=40).draw()
-    turtle.done()
+# 耳朵
+def ears():
+    colour_part("ears")
 
 
-if __name__ == "__main__":
-    main()
+# 头型与脸部
+def head_face():
+    colour_part("head_face")
+
+
+# 眼睛
+def eyes():
+    colour_part("eyes")
+
+
+# 鼻子
+def nose():
+    colour_part("nose")
+
+
+# 嘴巴
+def mouth():
+    colour_part("mouth")
+
+
+# 身体与手臂
+def body_arms():
+    colour_part("body_arms")
+
+
+# 裤子
+def shorts():
+    colour_part("shorts")
+
+
+# 手套
+def gloves():
+    colour_part("gloves")
+
+
+# 尾巴
+def tail():
+    colour_part("tail")
+
+
+# 腿
+def legs():
+    colour_part("legs")
+
+
+# 鞋子
+def shoes():
+    colour_part("shoes")
+
+
+# 画米老鼠 - top to bottom, pencil like, exact same
+def Mickey():
+    global _started
+    _started = time.time()
+    tracer(0, 0)
+    # 1. pencil outline, part by part, top to bottom
+    for part in ("ears", "head_face", "eyes", "nose", "mouth",
+                 "body_arms", "shorts", "gloves", "tail", "legs", "shoes"):
+        pencil_part(part)
+    # 2. exact colour, part by part, top to bottom
+    ears()          # 耳朵
+    head_face()     # 头与脸
+    eyes()          # 眼睛
+    nose()          # 鼻子
+    mouth()         # 嘴巴
+    body_arms()     # 身体与手臂
+    shorts()        # 红裤子
+    gloves()        # 白手套
+    tail()          # 尾巴
+    legs()          # 腿
+    shoes()         # 鞋子
+    hideturtle()
+    update()
+    title("Mickey Mouse exact - done")
+
+
+if __name__ == '__main__':
+    setup(width=700, height=980)
+    title("Mickey Mouse exact")
+    bgcolor("white")
+    pensize(3)       # 画笔宽度
+    speed(0)         # pacing is controlled by DRAW_SECONDS
+    shape("turtle")
+    Mickey()
+    my_goto(92, -468)
+    pencolor("#333333")
+    write('by dongdong', font=("Bradley Hand ITC", 30, "bold"))
+    mainloop()
