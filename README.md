@@ -15,6 +15,9 @@ The drawing data is embedded directly in the script as compressed strings (`PENC
 
 ---
 
+![Uploading mickey_dong_exact_final_preview.png…]()
+
+
 ## 🎨 Features
 
 - **No installation needed** — uses only Python's built-in `turtle`, `math`, `base64`, `zlib`, `json`, and `time` modules.
